@@ -6968,10 +6968,10 @@ body {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans
 <div id="chStats-panel" style="display:none;padding:6px 12px;background:#fff;border-top:1px solid #ddd;font-size:11px;color:#555"></div>
 <script>
 const PC = window.innerWidth >= 1024;
-const LS_KEY = 'yarlocator_ls_v1';
+const LS_KEY = 'yarlocator_ls_v2';
 function lsSave(s) {{ try {{ localStorage.setItem(LS_KEY, JSON.stringify(s)); }} catch (e) {{}} }}
 function lsLoad() {{ try {{ const r = localStorage.getItem(LS_KEY); if (r) return JSON.parse(r); }} catch (e) {{}} return null; }}
-let st = Object.assign({{ timeMinutes: 240, hiddenTypes: [], panelOpen: undefined, legendOpen: false, lightning: true, view: null }}, lsLoad() || {{}});
+let st = Object.assign({{ timeMinutes: 240, hiddenTypes: [], panelOpen: undefined, legendOpen: false, lightning: false, view: null }}, lsLoad() || {{}});
 if (!Array.isArray(st.hiddenTypes)) st.hiddenTypes = [];
 if (typeof st.timeMinutes !== 'number' || st.timeMinutes < 30) st.timeMinutes = 240;
 const hiddenIt = new Set(st.hiddenTypes);
@@ -6990,21 +6990,29 @@ L.tileLayer('https://{{s}}.tile.openstreetmap.org/{{z}}/{{x}}/{{y}}.png', {{
 const lightningTileUrl = 'https://images.lightningmaps.org/blitzortung/europe/index.php?tile&zoom={{z}}&x={{x}}&y={{y}}&type=';
 const lightningLayer0 = L.tileLayer(lightningTileUrl + '0', {{ opacity: 0.9, maxZoom: 19, pane: 'lightning-0', attribution: 'Молнии: <a href=\"https://www.blitzortung.org\">Blitzortung.org</a>' }});
 const lightningLayer1 = L.tileLayer(lightningTileUrl + '1', {{ opacity: 0.9, maxZoom: 19, pane: 'lightning-1' }});
-const lightningGroup = L.layerGroup([lightningLayer0, lightningLayer1]).addTo(map);
+const lightningGroup = L.layerGroup([lightningLayer0, lightningLayer1]);
+if (st.lightning === true) lightningGroup.addTo(map);
 
-setInterval(function() {{
+let lightningTimer = null;
+function refreshLightningTiles() {{
+  if (!map.hasLayer(lightningGroup)) return;
   const ts = '&_t=' + Date.now();
   lightningLayer0.setUrl(lightningTileUrl + '0' + ts);
   lightningLayer1.setUrl(lightningTileUrl + '1' + ts);
-}}, 120000);
+}}
+function syncLightningTimer() {{
+  if (lightningTimer) {{ clearInterval(lightningTimer); lightningTimer = null; }}
+  if (map.hasLayer(lightningGroup)) lightningTimer = setInterval(refreshLightningTiles, 120000);
+}}
+syncLightningTimer();
 
 L.control.attribution({{ prefix: false }}).addTo(map);
 
-const GENERATED_AT = "{now_msk_str}";
+const GENERATED_AT = "{now_msk_str} МСК";
 let lastGeneratedAt = GENERATED_AT;
 let pollFailCount = 0;
 
-const data = {markers_json};
+let data = {markers_json};
 let channelStats = {channel_json};
 
 let feed = {feed_json};
@@ -7203,11 +7211,12 @@ lightningCtrl.onAdd = function() {{
   div.innerHTML = '<label style="cursor:pointer"><input type="checkbox" id="lightning-cb" checked> <span style="font-size:16px">⛈</span></label>';
   L.DomEvent.disableClickPropagation(div);
   const cb = div.querySelector('#lightning-cb');
-  cb.checked = st.lightning !== false;
+  cb.checked = st.lightning === true;
   function applyLightning() {{
     if (cb.checked) {{
       if (!map.hasLayer(lightningGroup)) lightningGroup.addTo(map);
     }} else map.removeLayer(lightningGroup);
+    syncLightningTimer();
   }}
   applyLightning();
   cb.addEventListener('change', function() {{
