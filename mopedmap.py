@@ -4937,6 +4937,23 @@ def extract_locations(text, extra_context=None, include_cross_region_nonunique=F
                     start = idx + 1
                     continue
 
+            # Skip "Район X" / "Микрорайон X" / "Квартал X" + explicit city
+            # (e.g. "Район Манежа, г.Липецк"): that is a local area/landmark in the
+            # named city, not a same-named settlement elsewhere (Манеж, Московская
+            # область). Real admin districts like "Ленинский район" are handled by
+            # RAYON_RE/BARE_RAYON_RE. Without a city anchor, keep the name (it may be
+            # the only location in the post).
+            if not is_region:
+                _pre_words = text_lower[max(0, idx - 24):idx].strip().split()
+                if _pre_words:
+                    _prev = _pre_words[-1].strip(",.()\"';:!?")
+                    _rayon_labels = {"\u0440\u0430\u0439\u043e\u043d", "\u043c\u0438\u043a\u0440\u043e\u0440\u0430\u0439\u043e\u043d", "\u043a\u0432\u0430\u0440\u0442\u0430\u043b", "\u043c\u043a\u0440", "\u043c\u043a\u0440\u043d"}
+                    if _prev in _rayon_labels:
+                        _has_explicit_city = bool(re.search(r"\b(?:\u0433\.\s*|\u0433\u043e\u0440\u043e\u0434\s+)[\u0410-\u042f\u0401A-Z]", text))
+                        if _has_explicit_city:
+                            start = idx + 1
+                            continue
+
             is_overlap = any(
                 not (end <= s_start or s_end <= idx)
                 for s_start, s_end in matched_spans
